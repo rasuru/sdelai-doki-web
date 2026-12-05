@@ -3,7 +3,9 @@ const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? "").replace(
   ""
 )
 
-type ApiOptions = Omit<RequestInit, "body"> & {
+type ApiPath = `/api/${string}`
+
+type ApiOptions = RequestInit & {
   token?: string
   json?: unknown
 }
@@ -20,20 +22,19 @@ export class ApiError extends Error {
   }
 }
 
-export async function request(
-  path: `/api/${string}`,
-  options: ApiOptions = {}
-) {
-  const { token, json, ...init } = options
+export async function request(path: ApiPath, options: ApiOptions = {}) {
+  const { token, json, body, ...init } = options
   const headers = new Headers(init.headers)
 
   if (token) headers.set("Authorization", `Bearer ${token}`)
-  if (json !== undefined) headers.set("Content-Type", "application/json")
+  if (json !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json")
+  }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(apiUrl(path), {
     ...init,
     headers,
-    body: json === undefined ? undefined : JSON.stringify(json),
+    body: json === undefined ? body : JSON.stringify(json),
   })
 
   if (!response.ok) {
@@ -44,23 +45,67 @@ export async function request(
   return response
 }
 
-export async function requestJson<T>(
-  path: `/api/${string}`,
-  options?: ApiOptions
-) {
+export async function requestJson<T>(path: ApiPath, options?: ApiOptions) {
   return (await request(path, options)).json() as Promise<T>
 }
 
-export async function requestEmpty(
-  path: `/api/${string}`,
-  options?: ApiOptions
-) {
+export async function requestEmpty(path: ApiPath, options?: ApiOptions) {
   await request(path, options)
 }
 
-export async function requestFile(
-  path: `/api/${string}`,
-  options?: ApiOptions
-) {
+export async function requestFile(path: ApiPath, options?: ApiOptions) {
   return (await request(path, options)).blob()
+}
+
+export function apiUrl(path: ApiPath) {
+  return `${API_BASE_URL}${path}`
+}
+
+type QueryValue = string | number | boolean | readonly string[] | undefined
+
+export function withQuery(
+  path: ApiPath,
+  query: Record<string, QueryValue>
+): ApiPath {
+  const params = new URLSearchParams()
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value === undefined) continue
+    if (typeof value === "object") {
+      for (const item of value) params.append(key, item)
+    } else {
+      params.set(key, String(value))
+    }
+  }
+
+  const search = params.toString()
+  return search ? `${path}?${search}` : path
+}
+
+export type PageQuery = {
+  page?: number
+  size?: number
+  sort?: readonly string[]
+}
+
+export type Page<T> = {
+  items: T[]
+  totalCount: number | null
+  linkHeader: string | null
+}
+
+export async function requestPage<T>(
+  path: ApiPath,
+  query: PageQuery,
+  token: string
+): Promise<Page<T>> {
+  const response = await request(withQuery(path, query), { token })
+  const header = response.headers.get("X-Total-Count")
+  const total = header !== null && /^\d+$/.test(header) ? Number(header) : NaN
+
+  return {
+    items: (await response.json()) as T[],
+    totalCount: Number.isSafeInteger(total) ? total : null,
+    linkHeader: response.headers.get("Link"),
+  }
 }
