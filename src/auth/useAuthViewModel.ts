@@ -26,6 +26,8 @@ export function authErrorMessage(error: unknown, fallback: string) {
     ) {
       return "Этот логин уже занят. Выберите другой."
     }
+    if (error.status === 403)
+      return "Сервер отклонил запрос. Откройте приложение по обычному адресу и попробуйте снова."
     if (error.status === 429)
       return "Слишком много попыток. Попробуйте чуть позже."
   }
@@ -51,7 +53,6 @@ export function useAuthViewModel(mode: "sign-in" | "sign-up") {
         navigate("/", { replace: true })
       } else {
         await registerAccount.mutateAsync({
-          login: values.username.trim(),
           email: values.email.trim(),
           password: values.password,
           langKey: "ru",

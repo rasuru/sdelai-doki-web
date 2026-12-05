@@ -60,40 +60,35 @@ export function AuthPage({ mode }: { mode: "sign-in" | "sign-up" }) {
             className="auth-form"
             aria-busy={pending}
           >
-            <div className="auth-field">
-              <label htmlFor="auth-username">
-                {signingUp ? "Логин" : "Логин или почта"}
-              </label>
-              <Input
-                id="auth-username"
-                autoComplete="username"
-                autoCapitalize="none"
-                spellCheck={false}
-                aria-invalid={!!errors.username}
-                aria-describedby={
-                  errors.username ? "auth-username-error" : undefined
-                }
-                {...form.register("username", {
-                  validate: (value) => {
-                    const name = value.trim()
-                    if (!name)
-                      return signingUp
-                        ? "Введите логин."
-                        : "Введите логин или почту."
-                    if (name.length > 50)
-                      return "Допустимо не более 50 символов."
-                    if (signingUp && !/^[a-z0-9_.-]+$/i.test(name))
-                      return "Используйте латинские буквы, цифры, точки, дефисы или подчёркивания."
-                    return true
-                  },
-                })}
-              />
-              {errors.username && (
-                <p className="auth-error" id="auth-username-error">
-                  {errors.username.message}
-                </p>
-              )}
-            </div>
+            {!signingUp && (
+              <div className="auth-field">
+                <label htmlFor="auth-username">Почта или логин</label>
+                <Input
+                  id="auth-username"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  aria-invalid={!!errors.username}
+                  aria-describedby={
+                    errors.username ? "auth-username-error" : undefined
+                  }
+                  {...form.register("username", {
+                    validate: (value) => {
+                      const name = value.trim()
+                      if (!name) return "Введите почту или логин."
+                      if (name.length > 254)
+                        return "Допустимо не более 254 символов."
+                      return true
+                    },
+                  })}
+                />
+                {errors.username && (
+                  <p className="auth-error" id="auth-username-error">
+                    {errors.username.message}
+                  </p>
+                )}
+              </div>
+            )}
             {signingUp && (
               <div className="auth-field">
                 <label htmlFor="auth-email">Электронная почта</label>

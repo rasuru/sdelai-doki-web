@@ -9,7 +9,7 @@ export type AccountProfile = {
 }
 
 export type RegisterRequest = AccountProfile & {
-  login: string
+  login?: string
   email: string
   password: string
 }

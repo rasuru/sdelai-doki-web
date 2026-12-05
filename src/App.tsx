@@ -1,4 +1,5 @@
-import { Link, Route, Switch } from "wouter"
+import { WorkspaceRoutes } from "@/pages/workspace/WorkspaceRoutes"
+import { Link, Redirect, Route, Switch } from "wouter"
 
 import { SiteLayout } from "@/components/site/SiteLayout"
 import { Button } from "@/components/ui/button"
@@ -25,21 +26,30 @@ export default function App() {
         <RecoveryPage key="reset" mode="reset" />
       </Route>
       <Route>
-        <SiteLayout>
-          <Switch>
-            <Route path="/" component={HomePage} />
-            <Route>
-              <h1 className="text-2xl font-semibold">Страница не найдена</h1>
-              <Button
-                className="mt-4"
-                render={<Link href="/" />}
-                nativeButton={false}
-              >
-                На главную
-              </Button>
-            </Route>
-          </Switch>
-        </SiteLayout>
+        <WorkspaceRoutes
+          guest={
+            <SiteLayout>
+              <Switch>
+                <Route path="/" component={HomePage} />
+                <Route path="/workspace/*?">
+                  <Redirect to="/sign-in" />
+                </Route>
+                <Route>
+                  <h1 className="text-2xl font-semibold">
+                    Страница не найдена
+                  </h1>
+                  <Button
+                    className="mt-4"
+                    render={<Link href="/" />}
+                    nativeButton={false}
+                  >
+                    На главную
+                  </Button>
+                </Route>
+              </Switch>
+            </SiteLayout>
+          }
+        />
       </Route>
     </Switch>
   )
