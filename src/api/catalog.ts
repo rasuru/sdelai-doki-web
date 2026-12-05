@@ -10,10 +10,16 @@ export type CatalogAsset = {
 export type Catalog = {
   templates: CatalogAsset[]
   definitions: CatalogAsset[]
-  packageSchemas: CatalogAsset[]
+  packageSchemas: PackageFamily[]
 }
 
 type LocalizedLabel = Record<string, string>
+
+export type PackageFamily = {
+  key: string
+  title: LocalizedLabel
+  selectedVersion: CatalogAsset
+}
 
 export type PackageFormField = {
   label?: LocalizedLabel
@@ -33,6 +39,7 @@ export type PackageFormSection = {
 
 export type PackageSchema = {
   asset: CatalogAsset
+  title: LocalizedLabel
   definitions: CatalogAsset[]
   form: { sections: PackageFormSection[] } | null
 }
