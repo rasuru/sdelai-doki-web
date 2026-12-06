@@ -566,3 +566,9 @@
     grid-column: 1 / -1;
   }
 }
+
+.record-override-note {
+  margin-bottom: 10px;
+  color: var(--work-muted);
+  font-size: 13px;
+}

@@ -28,7 +28,12 @@ export type Draft = FormFile & {
   updatedAt: number
 }
 type Recent = { id: string; schemaKey: string; title: string; at: number }
-type Workspace = { favorites: string[]; drafts: Draft[]; recent: Recent[] }
+type Workspace = {
+  favorites: string[]
+  drafts: Draft[]
+  recent: Recent[]
+  resolvedRecordSuggestions?: string[]
+}
 const empty: Workspace = { favorites: [], drafts: [], recent: [] }
 const key = "sdelai-doki.workspace."
 const week = 7 * 86_400_000
@@ -84,6 +89,15 @@ function write(owner: number, change: (workspace: Workspace) => Workspace) {
 
 export function useWorkspaceLocal(owner: number) {
   return useLocal((state) => state.accounts[owner])
+}
+
+export function resolveRecordSuggestion(owner: number, type: string) {
+  write(owner, (workspace) => ({
+    ...workspace,
+    resolvedRecordSuggestions: [
+      ...new Set([...(workspace.resolvedRecordSuggestions ?? []), type]),
+    ],
+  }))
 }
 
 export function initializeWorkspace(owner: number) {

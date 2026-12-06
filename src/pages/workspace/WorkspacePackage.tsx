@@ -6,6 +6,7 @@ import {
 } from "@/workspace/formDates"
 import { packageDatePreviews } from "@/workspace/packageDatePreview"
 import { useState } from "react"
+import { RecordForm } from "./WorkspaceRecords"
 import { Link } from "wouter"
 import { ArrowLeft, ArrowRight, Download, FileText, Star } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -23,6 +24,7 @@ import {
 } from "@/workspace/useWorkspaceViewModel"
 import {
   toggleFavorite,
+  resolveRecordSuggestion,
   useRecords,
   useWorkspaceStorageUnavailable,
   type Draft,
@@ -166,7 +168,9 @@ export function WorkspaceForm({
   initial?: Draft
 }) {
   const vm = usePackageForm(user, version, initial)
-  const { records } = useRecords(user.owner, user.token)
+  const { records, save } = useRecords(user.owner, user.token)
+  const workspace = useLocalWorkspace(user.owner)
+  const [suggestionKey, setSuggestionKey] = useState<string>()
   const [formError, setFormError] = useState("")
   const fields = vm.sections.flatMap((section) =>
     Object.entries(section.fields).map(([key, field]) => ({
@@ -191,6 +195,17 @@ export function WorkspaceForm({
     !status ||
     status.generationExempt ||
     (status.active && status.generationsRemainingToday > 0)
+  const suggestions = vm.sections.flatMap((section) => {
+    const binding = section.record
+    if (
+      !binding ||
+      workspace?.resolvedRecordSuggestions?.includes(binding.type) ||
+      records.data?.records.some(({ typeKey }) => typeKey === binding.type)
+    )
+      return []
+    const type = records.data?.types.find(({ key }) => key === binding.type)
+    return type ? [{ section, binding, type }] : []
+  })
   return (
     <div className="package-page">
       <PackageBack />
@@ -594,29 +609,108 @@ export function WorkspaceForm({
             </>
           )}
           {vm.stage === "result" && vm.zip && (
-            <section className="work-panel">
-              <h2>Скачать документы</h2>
-              {vm.schema.data?.definitions.map((item) => (
-                <div className="work-row" key={item.key}>
-                  {documentTitle(item.key)}
+            <>
+              <section className="work-panel">
+                <h2>Скачать документы</h2>
+                {vm.schema.data?.definitions.map((item) => (
+                  <div className="work-row" key={item.key}>
+                    {documentTitle(item.key)}
+                  </div>
+                ))}
+                <div className="work-row work-controls">
+                  <Button
+                    className="work-primary"
+                    onClick={() =>
+                      vm.zip && download(vm.zip, vm.title + ".zip")
+                    }
+                  >
+                    <Download size={17} /> Скачать комплект ZIP
+                  </Button>
+                  <Button className="work-secondary" onClick={vm.exportForm}>
+                    Сохранить форму JSON
+                  </Button>
+                  <p>
+                    Файл формы содержит введённые данные. Храните его в надёжном
+                    месте.
+                  </p>
                 </div>
-              ))}
-              <div className="work-row work-controls">
-                <Button
-                  className="work-primary"
-                  onClick={() => vm.zip && download(vm.zip, vm.title + ".zip")}
-                >
-                  <Download size={17} /> Скачать комплект ZIP
-                </Button>
-                <Button className="work-secondary" onClick={vm.exportForm}>
-                  Сохранить форму JSON
-                </Button>
-                <p>
-                  Файл формы содержит введённые данные. Храните его в надёжном
-                  месте.
-                </p>
-              </div>
-            </section>
+              </section>
+              {suggestions.map(({ section, binding, type }) => {
+                const label = titleFor(section.label ?? {}) || type.label
+                if (suggestionKey !== section.key) {
+                  return (
+                    <section className="work-panel mt-4" key={section.key}>
+                      <h2>{label}</h2>
+                      <div className="work-row">
+                        Сохраните эти сведения, чтобы использовать их в
+                        следующем комплекте.
+                      </div>
+                      <div className="work-row work-controls">
+                        <Button
+                          className="work-secondary"
+                          onClick={() => {
+                            save.reset()
+                            setSuggestionKey(section.key)
+                          }}
+                        >
+                          Сохранить как запись
+                        </Button>
+                        <Button
+                          className="work-secondary"
+                          onClick={() =>
+                            resolveRecordSuggestion(user.owner, type.key)
+                          }
+                        >
+                          Не предлагать снова
+                        </Button>
+                      </div>
+                    </section>
+                  )
+                }
+                const initialValues = Object.fromEntries(
+                  Object.entries(binding.bindings).flatMap(
+                    ([field, target]) => {
+                      const definition = type.fields[target]
+                      if (!definition) return []
+                      const key = section.key + "." + field
+                      const values = definition.optionalOverride
+                        ? vm.sourceValues
+                        : vm.effective
+                      return [[target, values[key] ?? ""]]
+                    }
+                  )
+                )
+                return (
+                  <div className="mt-5" key={section.key}>
+                    <RecordForm
+                      types={[type]}
+                      record={null}
+                      initialValues={initialValues}
+                      embedded
+                      busy={save.isPending}
+                      failure={
+                        save.isError
+                          ? "Не удалось сохранить запись. Попробуйте ещё раз."
+                          : ""
+                      }
+                      close={() => setSuggestionKey(undefined)}
+                      save={async (type, name, values) => {
+                        try {
+                          await save.mutateAsync({
+                            type,
+                            values: { name, values },
+                          })
+                          resolveRecordSuggestion(user.owner, type)
+                          setSuggestionKey(undefined)
+                        } catch {
+                          // The editor displays the mutation error.
+                        }
+                      }}
+                    />
+                  </div>
+                )
+              })}
+            </>
           )}
         </>
       )}

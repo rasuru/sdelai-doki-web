@@ -1,13 +1,31 @@
 import { useState } from "react"
-import { Folder, Plus } from "lucide-react"
+import { ArrowLeft, Folder, Plus } from "lucide-react"
 import type { RecordType, SavedRecord } from "@/api/records"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import {
+  formatFormDate,
+  isFormDate,
+  parseFormDate,
+} from "@/workspace/formDates"
 import { useRecordsViewModel } from "@/workspace/useRecordsViewModel"
 import type { WorkspaceUser } from "@/workspace/useWorkspaceViewModel"
 
 export function WorkspaceRecords({ user }: { user: WorkspaceUser }) {
   const vm = useRecordsViewModel(user)
+  if (vm.open && vm.records.data) {
+    return (
+      <RecordForm
+        key={vm.editing?.id ?? "new"}
+        types={vm.records.data.types}
+        record={vm.editing}
+        busy={vm.saving}
+        failure={vm.failure}
+        save={vm.submit}
+        close={vm.close}
+      />
+    )
+  }
   return (
     <>
       <div className="work-heading">
@@ -25,16 +43,6 @@ export function WorkspaceRecords({ user }: { user: WorkspaceUser }) {
         <p role="alert" className="work-notice work-error">
           {vm.failure}
         </p>
-      )}
-      {vm.open && vm.records.data && (
-        <RecordForm
-          key={vm.editing?.id ?? "new"}
-          types={vm.records.data.types}
-          record={vm.editing}
-          busy={vm.saving}
-          save={vm.submit}
-          close={vm.close}
-        />
       )}
       {vm.records.isPending && <p role="status">Загружаем записи…</p>}
       {vm.records.isError && (
@@ -87,16 +95,22 @@ export function WorkspaceRecords({ user }: { user: WorkspaceUser }) {
   )
 }
 
-function RecordForm({
+export function RecordForm({
   types,
   record,
+  initialValues = record?.values,
+  embedded = false,
   busy,
+  failure,
   save,
   close,
 }: {
   types: RecordType[]
   record: SavedRecord | null
+  initialValues?: Record<string, string>
+  embedded?: boolean
   busy: boolean
+  failure: string
   save: (
     type: string,
     name: string,
@@ -108,84 +122,196 @@ function RecordForm({
   const type = types.find(({ key }) => key === typeKey)
   const fields = Object.entries(type?.fields ?? {})
   const overrides = fields.filter(([, field]) => field.optionalOverride)
-  const renderField = ([key, field]: (typeof fields)[number]) => (
-    <label key={typeKey + "." + key}>
-      {field.label}
-      <Input
-        name={"value." + key}
-        type={field.type === "DATE" ? "date" : "text"}
-        required={field.required}
-        defaultValue={record?.values[key]}
-        placeholder={
-          field.optionalOverride ? "Заполнится в форме комплекта" : undefined
-        }
-      />
-    </label>
-  )
-  return (
-    <form
-      className="work-panel"
-      onSubmit={(event) => {
-        event.preventDefault()
-        if (!type) return
-        const data = new FormData(event.currentTarget)
-        const values = Object.fromEntries(
-          Object.keys(type.fields).map((key) => [
-            key,
-            String(data.get("value." + key) ?? ""),
-          ])
-        )
-        void save(type.key, String(data.get("name") ?? "").trim(), values)
-      }}
-    >
-      <h2>{record ? "Редактировать запись" : "Новая запись"}</h2>
-      <div className="work-fields">
-        {!record && (
-          <label>
-            Вид записи
-            <select
-              className="auth-input h-11 rounded border px-3"
-              value={typeKey}
-              onChange={(event) => setTypeKey(event.target.value)}
-            >
-              {types.map((type) => (
-                <option key={type.key} value={type.key}>
-                  {type.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label>
-          Название
-          <Input
-            name="name"
-            required
-            maxLength={100}
-            defaultValue={record?.name}
+  const [error, setError] = useState("")
+  const renderField = ([key, field]: (typeof fields)[number]) => {
+    const width = recordFieldWidth(typeKey, key, field.type)
+    const props = {
+      name: "value." + key,
+      required: field.required,
+      defaultValue:
+        field.type === "DATE"
+          ? formatFormDate(initialValues?.[key] ?? "")
+          : initialValues?.[key],
+    }
+    return (
+      <label
+        className="package-field"
+        data-width={width}
+        key={typeKey + "." + key}
+      >
+        <span>
+          {field.label}
+          {field.required && <span aria-hidden="true"> *</span>}
+        </span>
+        {width === "full" ? (
+          <textarea
+            {...props}
+            className="auth-input package-long-input rounded border focus-visible:ring-2"
           />
-        </label>
-        {fields.filter(([, field]) => !field.optionalOverride).map(renderField)}
-      </div>
-      {overrides.length > 0 && (
-        <details className="package-record-details" key={typeKey}>
-          <summary>Подписанты вручную</summary>
-          <div className="work-fields">{overrides.map(renderField)}</div>
-        </details>
-      )}
-      <div className="work-row work-controls">
-        <Button type="submit" className="work-primary" disabled={busy || !type}>
-          {busy ? "Сохраняем…" : "Сохранить"}
-        </Button>
+        ) : (
+          <Input
+            {...props}
+            inputMode={field.type === "DATE" ? "numeric" : undefined}
+            placeholder={field.type === "DATE" ? "дд.мм.гггг" : undefined}
+          />
+        )}
+      </label>
+    )
+  }
+  return (
+    <div className="package-page">
+      {!embedded && (
         <Button
           type="button"
-          className="work-secondary"
-          disabled={busy}
+          className="work-link work-back bg-transparent px-0"
           onClick={close}
+          disabled={busy}
         >
-          Отмена
+          <ArrowLeft size={16} /> К записям
         </Button>
+      )}
+      <div className="work-heading">
+        <h1>{record ? "Редактировать запись" : "Новая запись"}</h1>
       </div>
-    </form>
+      <form
+        className="work-form package-editor"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (!type || busy) return
+          const form = event.currentTarget
+          const data = new FormData(form)
+          const name = String(data.get("name") ?? "").trim()
+          if (!name) {
+            setError("Введите название записи.")
+            const input = form.elements.namedItem("name")
+            if (input instanceof HTMLElement) input.focus()
+            return
+          }
+          const values: Record<string, string> = {}
+          for (const [key, field] of fields) {
+            const inputName = "value." + key
+            const text = String(data.get(inputName) ?? "").trim()
+            const value = field.type === "DATE" ? parseFormDate(text) : text
+            if (
+              (field.required && !value) ||
+              (field.type === "DATE" && value && !isFormDate(value))
+            ) {
+              setError(
+                field.type === "DATE" && value
+                  ? `Проверьте дату в поле «${field.label}». Формат: дд.мм.гггг.`
+                  : `Заполните поле «${field.label}».`
+              )
+              const input = form.elements.namedItem(inputName)
+              if (input instanceof HTMLElement) input.focus()
+              return
+            }
+            values[key] = value
+          }
+          setError("")
+          void save(type.key, name, values)
+        }}
+      >
+        <section className="package-section">
+          <h2>Запись</h2>
+          <div className="work-fields package-fields">
+            {!record && types.length > 1 && (
+              <label className="package-field">
+                Вид записи
+                <select
+                  className="auth-input h-11 rounded border px-3"
+                  value={typeKey}
+                  onChange={(event) => {
+                    setError("")
+                    setTypeKey(event.target.value)
+                  }}
+                >
+                  {types.map((type) => (
+                    <option key={type.key} value={type.key}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <label className="package-field" data-width="full">
+              Название записи
+              <Input
+                name="name"
+                required
+                maxLength={100}
+                defaultValue={record?.name}
+              />
+            </label>
+          </div>
+        </section>
+        <section className="package-section">
+          <h2>{type?.label}</h2>
+          <div className="work-fields package-fields">
+            {fields
+              .filter(([, field]) => !field.optionalOverride)
+              .map(renderField)}
+          </div>
+        </section>
+        {overrides.length > 0 && (
+          <details className="package-section package-calculated" key={typeKey}>
+            <summary>
+              Подписанты вручную <small>Дополнительно</small>
+            </summary>
+            <p className="record-override-note">
+              Оставьте поля пустыми, чтобы имена рассчитывались в форме
+              комплекта.
+            </p>
+            <div className="work-fields package-fields">
+              {overrides.map(renderField)}
+            </div>
+          </details>
+        )}
+        <div className="package-actionbar">
+          {(error || failure) && (
+            <p className="package-form-error" role="alert">
+              {error || failure}
+            </p>
+          )}
+          <Button
+            type="button"
+            className="work-secondary"
+            disabled={busy}
+            onClick={close}
+          >
+            Отмена
+          </Button>
+          <Button
+            type="submit"
+            className="work-primary"
+            disabled={busy || !type}
+          >
+            {busy ? "Сохраняем…" : "Сохранить запись"}
+          </Button>
+        </div>
+      </form>
+    </div>
   )
+}
+
+function recordFieldWidth(
+  typeKey: string | undefined,
+  key: string,
+  type: "DATE" | "TEXT"
+) {
+  if (type === "DATE") return "compact"
+  if (typeKey !== "rental_landlord") return "regular"
+  if (["phone", "iinBin", "voucherNumber"].includes(key)) return "compact"
+  if (
+    [
+      "contractName",
+      "billingName",
+      "address",
+      "contractId",
+      "bankDetails",
+      "identityDocumentNumber",
+      "identityDocumentIssuer",
+    ].includes(key)
+  )
+    return "full"
+  return "regular"
 }

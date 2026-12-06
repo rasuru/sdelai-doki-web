@@ -198,6 +198,7 @@ export function usePackageForm(
     title,
     values,
     effective,
+    sourceValues,
     relink,
     applyRecord,
     appliedRecords,
