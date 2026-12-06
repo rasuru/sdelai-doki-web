@@ -1,4 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query"
+import { useQueries, useQueryClient } from "@tanstack/react-query"
+import type { PackageSchema } from "@/api/catalog"
+import { formatFormDate, isFormDate, parseFormDate } from "./formDates"
 import { ApiError } from "@/api/client"
 import { useEffect, useState } from "react"
 import { useLocation } from "wouter"
@@ -22,6 +24,24 @@ export const localDate = (time: number) =>
     minute: "2-digit",
   }).format(time)
 
+export function packageInstanceTitle(
+  form: PackageSchema["form"],
+  values: Record<string, string>
+) {
+  const title = form?.workspaceTitle
+    ?.flatMap(({ field, prefix, format }) => {
+      const value = Object.hasOwn(values, field) ? values[field].trim() : ""
+      if (!value) return []
+      const date = format === "date" ? parseFormDate(value) : undefined
+      if (date !== undefined && !isFormDate(date)) return []
+      const text = date === undefined ? value : formatFormDate(date)
+      const lead = prefix?.ru ?? Object.values(prefix ?? {})[0] ?? ""
+      return [lead + text]
+    })
+    .join(" · ")
+  return title || undefined
+}
+
 export function useLocalWorkspace(owner: number) {
   useEffect(() => {
     initializeWorkspace(owner)
@@ -36,6 +56,30 @@ export function useWorkspaceViewModel({ owner, token }: WorkspaceUser) {
   const [, navigate] = useLocation()
   const [importError, setImportError] = useState("")
   const [importPending, setImportPending] = useState(false)
+  const legacySchemaKeys = [
+    ...new Set(
+      workspace.drafts
+        .filter(({ instanceTitle }) => !instanceTitle)
+        .map(({ schemaKey }) => schemaKey)
+    ),
+  ]
+  const legacySchemas = useQueries({
+    queries: legacySchemaKeys.map((key) => packageQuery(owner, token, key)),
+  })
+  const drafts = workspace.drafts.map((draft) => {
+    if (draft.instanceTitle) return draft
+    const form =
+      legacySchemas[legacySchemaKeys.indexOf(draft.schemaKey)]?.data?.form
+    const values = Object.assign(
+      {},
+      ...(draft.appliedRecords ?? []).map(({ fields }) => fields),
+      draft.inputs
+    )
+    return {
+      ...draft,
+      instanceTitle: packageInstanceTitle(form ?? null, values),
+    }
+  })
   const families = catalog.data?.packageSchemas ?? []
   async function openFile(file: File) {
     setImportError("")
@@ -73,6 +117,7 @@ export function useWorkspaceViewModel({ owner, token }: WorkspaceUser) {
         schemaKey: value.schemaKey,
         inputs: value.inputs,
         title: titleFor(schema.title),
+        instanceTitle: packageInstanceTitle(schema.form, value.inputs),
         updatedAt: Date.now(),
       })
       navigate("/workspace/drafts/" + id)
@@ -86,5 +131,12 @@ export function useWorkspaceViewModel({ owner, token }: WorkspaceUser) {
       setImportPending(false)
     }
   }
-  return { catalog, workspace, families, importError, importPending, openFile }
+  return {
+    catalog,
+    workspace: { ...workspace, drafts },
+    families,
+    importError,
+    importPending,
+    openFile,
+  }
 }

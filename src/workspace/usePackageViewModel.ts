@@ -10,7 +10,11 @@ import {
   type Draft,
 } from "./workspaceRepository"
 import { resolvePackageValues } from "./packageDerivations"
-import { titleFor, type WorkspaceUser } from "./useWorkspaceViewModel"
+import {
+  packageInstanceTitle,
+  titleFor,
+  type WorkspaceUser,
+} from "./useWorkspaceViewModel"
 
 export function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -84,6 +88,13 @@ export function usePackageForm(
     owner,
     schemaKey,
     title,
+    instanceTitle: packageInstanceTitle(
+      schema.data?.form ?? null,
+      resolvePackageValues(
+        sections,
+        Object.assign({}, ...records.map(({ fields }) => fields), inputs)
+      )
+    ),
     inputs,
     updatedAt: Date.now(),
   })

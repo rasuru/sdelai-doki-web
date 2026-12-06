@@ -342,3 +342,12 @@
     grid-column: 1 / -1;
   }
 }
+
+.desk-draft-summary small {
+  color: #49627e;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.desk-draft-summary strong {
+  overflow-wrap: anywhere;
+}

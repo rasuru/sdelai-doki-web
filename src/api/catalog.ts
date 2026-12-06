@@ -72,7 +72,14 @@ export type PackageSchema = {
   asset: CatalogAsset
   title: LocalizedLabel
   definitions: CatalogAsset[]
-  form: { sections: PackageFormSection[] } | null
+  form: {
+    sections: PackageFormSection[]
+    workspaceTitle?: {
+      field: string
+      prefix?: LocalizedLabel
+      format?: "date"
+    }[]
+  } | null
 }
 
 export function getCatalog(token: string) {

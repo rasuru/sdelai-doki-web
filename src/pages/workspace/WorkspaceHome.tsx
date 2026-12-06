@@ -181,7 +181,8 @@ export function WorkspaceHome({
               {drafts.map((draft) => (
                 <li key={draft.id}>
                   <div className="desk-draft-summary">
-                    <strong>{draft.title}</strong>
+                    <strong>{draft.instanceTitle ?? "Черновик"}</strong>
+                    <small>{draft.title}</small>
                     <time dateTime={new Date(draft.updatedAt).toISOString()}>
                       {localDate(draft.updatedAt)}
                     </time>
@@ -190,13 +191,13 @@ export function WorkspaceHome({
                     <Link
                       className="work-link"
                       href={`/workspace/drafts/${draft.id}`}
-                      aria-label={`Продолжить: ${draft.title}`}
+                      aria-label={`Продолжить: ${draft.instanceTitle ?? draft.title}`}
                     >
                       Продолжить <ArrowRight size={15} aria-hidden="true" />
                     </Link>
                     <Button
                       className="desk-remove"
-                      aria-label={`Удалить черновик «${draft.title}»`}
+                      aria-label={`Удалить черновик «${draft.instanceTitle ?? draft.title}»`}
                       onClick={() => {
                         if (
                           window.confirm("Удалить этот черновик с устройства?")
@@ -224,7 +225,12 @@ export function WorkspaceHome({
             <ul className="desk-recent-list">
               {recent.map((item) => (
                 <li key={item.id}>
-                  <strong>{item.title}</strong>
+                  <div className="desk-draft-summary">
+                    <strong>
+                      {item.instanceTitle ?? "Номер комплекта не сохранён"}
+                    </strong>
+                    <small>{item.title}</small>
+                  </div>
                   <time dateTime={new Date(item.at).toISOString()}>
                     {localDate(item.at)}
                   </time>

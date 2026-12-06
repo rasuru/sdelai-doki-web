@@ -25,9 +25,16 @@ export type Draft = FormFile & {
   id: string
   owner: number
   title: string
+  instanceTitle?: string
   updatedAt: number
 }
-type Recent = { id: string; schemaKey: string; title: string; at: number }
+type Recent = {
+  id: string
+  schemaKey: string
+  title: string
+  instanceTitle?: string
+  at: number
+}
 type Workspace = {
   favorites: string[]
   drafts: Draft[]
@@ -160,6 +167,7 @@ export function completeDraft(owner: number, draft: Draft) {
         id: draft.id,
         schemaKey: draft.schemaKey,
         title: draft.title,
+        instanceTitle: draft.instanceTitle,
         at: Date.now(),
       },
       ...state.recent.filter(({ id }) => id !== draft.id),
