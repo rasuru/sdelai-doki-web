@@ -106,6 +106,22 @@ function RecordForm({
 }) {
   const [typeKey, setTypeKey] = useState(record?.typeKey ?? types[0]?.key)
   const type = types.find(({ key }) => key === typeKey)
+  const fields = Object.entries(type?.fields ?? {})
+  const overrides = fields.filter(([, field]) => field.optionalOverride)
+  const renderField = ([key, field]: (typeof fields)[number]) => (
+    <label key={typeKey + "." + key}>
+      {field.label}
+      <Input
+        name={"value." + key}
+        type={field.type === "DATE" ? "date" : "text"}
+        required={field.required}
+        defaultValue={record?.values[key]}
+        placeholder={
+          field.optionalOverride ? "Заполнится в форме комплекта" : undefined
+        }
+      />
+    </label>
+  )
   return (
     <form
       className="work-panel"
@@ -149,18 +165,14 @@ function RecordForm({
             defaultValue={record?.name}
           />
         </label>
-        {Object.entries(type?.fields ?? {}).map(([key, field]) => (
-          <label key={typeKey + "." + key}>
-            {field.label}
-            <Input
-              name={"value." + key}
-              type={field.type === "DATE" ? "date" : "text"}
-              required={field.required}
-              defaultValue={record?.values[key]}
-            />
-          </label>
-        ))}
+        {fields.filter(([, field]) => !field.optionalOverride).map(renderField)}
       </div>
+      {overrides.length > 0 && (
+        <details className="package-record-details" key={typeKey}>
+          <summary>Подписанты вручную</summary>
+          <div className="work-fields">{overrides.map(renderField)}</div>
+        </details>
+      )}
       <div className="work-row work-controls">
         <Button type="submit" className="work-primary" disabled={busy || !type}>
           {busy ? "Сохраняем…" : "Сохранить"}

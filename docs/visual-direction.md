@@ -113,3 +113,5 @@ Review actual rendered screens, not just implementation code. Check keyboard foc
 Agreed: retro technical and soft futurism as the visual inspiration; the fourth supplied screenshot is especially important; preserve modern usability and reproduce the vibe rather than exact interfaces.
 
 Proposed for exploration: light working surfaces with darker blue framing, the candidate palette and typography, restrained dimensional icons, and the workspace as the first visual test. These are not final decisions. No rendered design has yet been approved.
+
+Page headings, back links and supporting copy share the left edge and maximum width of their working surface unless the composition deliberately calls for a different alignment.

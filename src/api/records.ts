@@ -9,6 +9,7 @@ export type RecordType = {
       label: string
       type: "TEXT" | "DATE"
       required: boolean
+      optionalOverride?: boolean
     }
   >
 }

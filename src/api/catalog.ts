@@ -21,10 +21,41 @@ export type PackageFamily = {
   selectedVersion: CatalogAsset
 }
 
+export type PackageDerivation = {
+  operation:
+    | "copy"
+    | "dateWords"
+    | "contractDate"
+    | "singularUnit"
+    | "elapsedDays"
+    | "quantityUnit"
+    | "numberWords"
+    | "initials"
+    | "personName"
+    | "cityFromAddress"
+    | "identityDetails"
+  sources: string[]
+}
+
+export type PackageDatePreview = {
+  documents: string[]
+  format: "dottedYear" | "text"
+  source?: string
+  pattern?: string
+  replacement?: string
+  prefix?: string
+  suffix?: string
+}
+
 export type PackageFormField = {
   label?: LocalizedLabel
   type: "text" | "date" | "decimal"
   required: boolean
+  width?: "compact" | "full"
+  defaultValue?: string
+  options?: { value: string; label: LocalizedLabel }[]
+  derive?: PackageDerivation
+  datePreviews?: PackageDatePreview[]
 }
 
 export type PackageFormSection = {

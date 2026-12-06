@@ -13,7 +13,15 @@ import {
 import type { SaveRecordRequest } from "@/api/records"
 
 export type FormFile = { schemaKey: string; inputs: Record<string, string> }
+export type AppliedRecord = {
+  id: string
+  name: string
+  section: string
+  fields: Record<string, string>
+}
+
 export type Draft = FormFile & {
+  appliedRecords?: AppliedRecord[]
   id: string
   owner: number
   title: string

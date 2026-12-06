@@ -9,6 +9,7 @@ import {
   useSubscription,
   type Draft,
 } from "./workspaceRepository"
+import { resolvePackageValues } from "./packageDerivations"
 import { titleFor, type WorkspaceUser } from "./useWorkspaceViewModel"
 
 export function download(blob: Blob, filename: string) {
@@ -55,23 +56,30 @@ export function usePackageForm(
   const subscription = useSubscription(owner, token)
   const [id] = useState(() => initial?.id ?? crypto.randomUUID())
   const [values, setValues] = useState(initial?.inputs ?? {})
+  const [appliedRecords, setAppliedRecords] = useState(
+    initial?.appliedRecords ?? []
+  )
   const [stage, setStage] = useState<"edit" | "review" | "result">("edit")
   const [zip, setZip] = useState<Blob>()
   const [failure, setFailure] = useState("")
   const version = schema.data?.asset.key
   const title = titleFor(schema.data?.title ?? {})
   const sections = schema.data?.form?.sections ?? []
+  const recordValues = Object.assign(
+    {},
+    ...appliedRecords.map((record) => record.fields)
+  ) as Record<string, string>
+  const sourceValues = { ...recordValues, ...values }
+  const effective = resolvePackageValues(sections, sourceValues)
   const inputs = Object.fromEntries(
-    sections.flatMap((section) =>
-      Object.keys(section.fields).flatMap((field) => {
-        const fieldKey = section.key + "." + field
-        return values[fieldKey] === undefined
-          ? []
-          : [[fieldKey, values[fieldKey]]]
-      })
-    )
+    Object.entries(effective).filter(([, value]) => value !== "")
   )
-  const draft = (schemaKey: string, inputs: Record<string, string>): Draft => ({
+  const draft = (
+    schemaKey: string,
+    inputs: Record<string, string>,
+    records = appliedRecords
+  ): Draft => ({
+    appliedRecords: records,
     id,
     owner,
     schemaKey,
@@ -79,11 +87,69 @@ export function usePackageForm(
     inputs,
     updatedAt: Date.now(),
   })
-  function edit(field: string, value: string) {
+  function update(next: Record<string, string>, records = appliedRecords) {
     if (!version) return
-    const next = { ...values, [field]: value }
     setValues(next)
-    saveDraft(owner, draft(version, next))
+    setAppliedRecords(records)
+    saveDraft(owner, draft(version, next, records))
+  }
+  function edit(field: string, value: string) {
+    update({ ...values, [field]: value })
+  }
+  function relink(field: string) {
+    const next = { ...values }
+    delete next[field]
+    update(next)
+  }
+  function applyRecord(
+    section: string,
+    bindings: Record<string, string>,
+    record: { id: string; name: string; values: Record<string, string> }
+  ) {
+    if (
+      appliedRecords.some(
+        (item) => item.id === record.id && item.section === section
+      )
+    )
+      return
+    const fields = Object.fromEntries(
+      Object.entries(bindings).flatMap(([field, source]) => {
+        const value = record.values[source]
+        return value?.trim() ? [[section + "." + field, value]] : []
+      })
+    )
+    update(values, [
+      ...appliedRecords,
+      { id: record.id, name: record.name, section, fields },
+    ])
+  }
+  function removeRecord(section: string, id: string) {
+    update(
+      values,
+      appliedRecords.filter(
+        (item) => item.section !== section || item.id !== id
+      )
+    )
+  }
+  function moveRecord(section: string, id: string, direction: -1 | 1) {
+    const next = [...appliedRecords]
+    const index = next.findIndex(
+      (item) => item.section === section && item.id === id
+    )
+    if (index < 0) return
+    const adjacent =
+      direction === -1
+        ? next.findLastIndex(
+            (item, position) => position < index && item.section === section
+          )
+        : next.findIndex(
+            (item, position) => position > index && item.section === section
+          )
+    if (adjacent < 0) return
+    const current = next[index]
+    next[index] = next[adjacent]
+    next[adjacent] = current
+    update(values, next)
   }
   async function generate() {
     if (!version || generation.isPending) return
@@ -111,9 +177,18 @@ export function usePackageForm(
   function exportForm() {
     if (version)
       download(
-        new Blob([JSON.stringify({ schemaKey: version, inputs }, null, 2)], {
-          type: "application/json",
-        }),
+        new Blob(
+          [
+            JSON.stringify(
+              { schemaKey: version, inputs: sourceValues },
+              null,
+              2
+            ),
+          ],
+          {
+            type: "application/json",
+          }
+        ),
         "Форма Сделай Доки.json"
       )
   }
@@ -122,6 +197,12 @@ export function usePackageForm(
     subscription,
     title,
     values,
+    effective,
+    relink,
+    applyRecord,
+    appliedRecords,
+    removeRecord,
+    moveRecord,
     sections,
     stage,
     setStage,

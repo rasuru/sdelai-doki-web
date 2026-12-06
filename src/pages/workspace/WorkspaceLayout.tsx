@@ -16,14 +16,16 @@ export function WorkspaceLayout({
   active,
   login,
   onSignOut,
+  home = false,
 }: {
   children: ReactNode
   active: string
   login: string
   onSignOut: () => void
+  home?: boolean
 }) {
   return (
-    <div className="work-stage">
+    <div className={home ? "work-stage work-stage-home" : "work-stage"}>
       <header className="work-header">
         <div className="work-header-inner">
           <Link href="/" className="work-brand">

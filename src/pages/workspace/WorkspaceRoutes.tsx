@@ -65,7 +65,7 @@ export function WorkspaceRoutes({ guest }: { guest: React.ReactNode }) {
   return (
     <Switch>
       <Route path="/">
-        <WorkspaceLayout active="/" login={user.login} onSignOut={logout}>
+        <WorkspaceLayout active="/" login={user.login} onSignOut={logout} home>
           <WorkspaceHome user={user} />
         </WorkspaceLayout>
       </Route>
